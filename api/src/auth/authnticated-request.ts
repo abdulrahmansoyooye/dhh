@@ -1,0 +1,1 @@
+export type AuthenticatedRequest = Request & {teacherId?:string}

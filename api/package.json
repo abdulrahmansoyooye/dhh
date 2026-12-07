@@ -19,14 +19,22 @@
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
-    "test:e2e": "vitest run --config ./vitest.config.e2e.ts"
+    "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
+    "migration:generate": "nest build && node --env-file=.env node_modules/typeorm/cli.js migration:generate -d dist/data-source.js",
+    "migration:run": "nest build && node --env-file=.env node_modules/typeorm/cli.js migration:run -d dist/data-source.js",
+    "migration:revert": "nest build && node --env-file=.env node_modules/typeorm/cli.js migration:revert -d dist/data-source.js",
+    "migration:show": "nest build && node --env-file=.env node_modules/typeorm/cli.js migration:show -d dist/data-source.js",
+    "seed:teacher": "nest build && node --env-file=.env dist/seed/seed-teacher.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.0.1",
+    "@nestjs/jwt": "^12.0.5",
+    "@nestjs/mapped-types": "*",
     "@nestjs/platform-express": "^12.0.1",
     "@nestjs/typeorm": "^12.0.3",
+    "bcryptjs": "^3.0.3",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "pg": "^8.23.1",
