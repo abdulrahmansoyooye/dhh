@@ -4,10 +4,12 @@ import { Teacher } from '../entities/teacher.entity.js';
 import { Repository } from 'typeorm';
 import { hashPasswordSync, verifyPassword } from './password.js';
 import { LoginDto } from './dto/login.dto.js';
+import { JwtService } from '@nestjs/jwt';
+import { randomUUID } from 'crypto';
 export type PublicTeacher  = Pick<Teacher, 'id' | 'name' | 'slug' |'email'>;
 @Injectable()
 export class AuthService {
-    private readonly dummyHash =  hashPasswordSync(rnadonUUID());
+    private readonly dummyHash = hashPasswordSync(randomUUID());
 
     constructor (
         @InjectRepository(Teacher) private readonly teachers: Repository<Teacher>,
@@ -16,7 +18,7 @@ export class AuthService {
 
     async login(dto:LoginDto){
       const email = dto.email.trim().toLowerCase()
-      const teacher = await this.teachers.findOne({where:email})
+      const teacher = await this.teachers.findOne({where:{email}})
 
       const passwordMatches = await verifyPassword(
         dto.password,

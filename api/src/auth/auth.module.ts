@@ -5,7 +5,6 @@ import { AuthService } from './auth.service.js';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Teacher } from '../entities/teacher.entity.js';
 import { ConfigService } from '@nestjs/config';
-import { verify } from 'crypto';
 import { AuthGuard } from './auth.guard.js';
 
 @Module({
@@ -14,13 +13,13 @@ import { AuthGuard } from './auth.guard.js';
     JwtModule.registerAsync({
         inject:[ConfigService],
         useFactory:(config:ConfigService)=>({
-          secret:config.getOrThrow<string>('JWT_SECRET')
-        }),
-        signOptions:{
-          algorithm:'HS256',
-          expiresIn:config.getOrThrow<number>("JWT_EXPIRES_IN_SECONDS")
-        },
-        verifyOptions:{algorithms:["HS256"]}
+          secret:config.getOrThrow<string>('JWT_SECRET'),
+          signOptions:{
+            algorithm:'HS256',
+            expiresIn:config.getOrThrow<number>("JWT_EXPIRES_IN_SECONDS")
+          },
+          verifyOptions:{algorithms:["HS256"]}
+        })
     })
   ],
   controllers: [AuthController],

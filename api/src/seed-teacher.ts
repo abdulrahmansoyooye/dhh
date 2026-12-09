@@ -1,6 +1,6 @@
-import { hashPassword } from '../auth/password.js';
-import dataSource from '../data-source.js';
-import { Teacher } from '../entities/index.js';
+import { hashPassword } from './auth/password.js';
+import dataSource from './data-source.js';
+import { Teacher } from './entities/index.js';
 
 // Creates a teacher account. Reads its values from environment variables, for example:
 //   SEED_TEACHER_NAME="Ustadh Example"

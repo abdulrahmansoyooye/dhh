@@ -1,6 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { SectionsController } from './sections.controller.js';
 import { SectionsService } from './sections.service.js';
+import { AuthGuard } from '../auth/auth.guard.js';
+import { JwtService } from '@nestjs/jwt';
 
 describe('SectionsController', () => {
   let controller: SectionsController;
@@ -8,7 +10,11 @@ describe('SectionsController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [SectionsController],
-      providers: [SectionsService],
+      providers: [
+        { provide: SectionsService, useValue: {} },
+        { provide: AuthGuard, useValue: { canActivate: vi.fn(() => true) } },
+        { provide: JwtService, useValue: {} },
+      ],
     }).compile();
 
     controller = module.get<SectionsController>(SectionsController);

@@ -1,6 +1,5 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
 import { isUUID } from "class-validator";
-import { Observable } from "rxjs";
 import { AuthenticatedRequest } from "./authnticated-request.js";
 import { JwtService } from "@nestjs/jwt";
 
@@ -11,7 +10,7 @@ export class AuthGuard implements CanActivate{
     async canActivate(context: ExecutionContext): Promise<boolean> {
         const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
 
-        const [scheme,token] = request.headers.autorization?.split(' ') ?? [];
+        const [scheme, token] = request.headers.authorization?.split(' ') ?? [];
         if(scheme !== 'Bearer' || !token){
             throw new UnauthorizedException();
         }

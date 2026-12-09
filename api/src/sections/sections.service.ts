@@ -3,7 +3,7 @@ import { CreateSectionDto } from './dto/create-section.dto.js';
 import { UpdateSectionDto } from './dto/update-section.dto.js';
 import { Section } from '../entities/section.entity.js';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Lecture } from '../entities/lecture.entity.js';
 import { descendantIds, heightOf, indexSections, levelOf, MAX_SECTION_LEVELS, sortSections } from './section-tree.js';
 type SectionView = {
@@ -19,7 +19,7 @@ export type SectionNode = SectionView & { children: SectionNode[] };
 export class SectionsService {
   constructor(
     @InjectRepository(Section) private readonly sections:Repository<Section>,
-    @InjectRepository(Lecture) private readonly lecture:Repository<Section>
+    @InjectRepository(Lecture) private readonly lecture:Repository<Lecture>
   ){}
 
   private loadAll(teacherId:string):Promise<Section[]>{

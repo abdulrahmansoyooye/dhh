@@ -24,7 +24,7 @@
     "migration:run": "nest build && node --env-file=.env node_modules/typeorm/cli.js migration:run -d dist/data-source.js",
     "migration:revert": "nest build && node --env-file=.env node_modules/typeorm/cli.js migration:revert -d dist/data-source.js",
     "migration:show": "nest build && node --env-file=.env node_modules/typeorm/cli.js migration:show -d dist/data-source.js",
-    "seed:teacher": "nest build && node --env-file=.env dist/seed/seed-teacher.js"
+    "seed:teacher": "nest build && node --env-file=.env dist/seed-teacher.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
