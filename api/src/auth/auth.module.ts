@@ -24,6 +24,6 @@ import { AuthGuard } from './auth.guard.js';
   ],
   controllers: [AuthController],
   providers: [AuthService,AuthGuard],
-  // exports:[Auth]
+  exports:[AuthGuard, JwtModule]
 })
 export class AuthModule {}

@@ -8,23 +8,25 @@ import { AuthModule } from './auth/auth.module.js';
 import { SectionsModule } from './sections/sections.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { LecturesModule } from './lectures/lectures.module.js';
+import { PublicModule } from './public/public.module.js';
+
 @Module({
   imports: [
-    ConfigModule.forRoot({isGlobal:true,validate}),
+    ConfigModule.forRoot({ isGlobal: true, validate }),
     TypeOrmModule.forRootAsync({
-      inject:[ConfigService],
-     useFactory: (config: ConfigService) =>
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
         buildDatabaseOptions(
           config.getOrThrow<string>('DATABASE_URL'),
           config.getOrThrow<boolean>('DATABASE_SSL'),
         ),
     }),
-    HealthModule,
     AuthModule,
-    SectionsModule
+    SectionsModule,
+    LecturesModule,
+    PublicModule,
+    HealthModule,
   ],
-  controllers: [AppController],
-  providers: [AppService],
-  
 })
 export class AppModule {}

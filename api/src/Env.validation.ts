@@ -9,6 +9,7 @@ import {
   Max,
   Min,
   MinLength,
+  IsUrl,
   validateSync,
 } from 'class-validator';
 
@@ -64,9 +65,70 @@ class EnvironmentVariables {
   })
   @IsBoolean()
   DATABASE_SSL: boolean = true;
+
+  @IsOptional()
+  @IsString()
+  @IsUrl({ require_tld: false, protocols: ['http', 'https'] })
+  S3_ENDPOINT?: string;
+
+  @IsOptional()
+  @IsString()
+  S3_REGION: string = 'auto';
+
+  @IsOptional()
+  @IsString()
+  S3_BUCKET?: string;
+
+  @IsOptional()
+  @IsString()
+  S3_ACCESS_KEY_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  S3_SECRET_ACCESS_KEY?: string;
+
+  @Transform(({ obj }) => {
+    const raw: unknown = obj.S3_FORCE_PATH_STYLE;
+    if (raw === undefined || raw === false || raw === 'false') return false;
+    if (raw === true || raw === 'true') return true;
+    return raw;
+  })
+  @IsBoolean()
+  S3_FORCE_PATH_STYLE: boolean = false;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(604800)
+  UPLOAD_URL_EXPIRES_SECONDS: number = 10800;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(604800)
+  DOWNLOAD_URL_EXPIRES_SECONDS: number = 21600;
+
+  @IsOptional()
+  @IsString()
+  @IsUrl({ require_tld: false, protocols: ['http', 'https'] })
+  STORAGE_PUBLIC_BASE_URL?: string;
 }
 
 export function validate(config: Record<string, unknown>) {
+  const storageKeys = [
+    'S3_ENDPOINT',
+    'S3_BUCKET',
+    'S3_ACCESS_KEY_ID',
+    'S3_SECRET_ACCESS_KEY',
+  ];
+  const configuredStorageKeys = storageKeys.filter((key) => {
+    const value = config[key];
+    return typeof value === 'string' && value.trim().length > 0;
+  });
+  if (configuredStorageKeys.length > 0 && configuredStorageKeys.length !== storageKeys.length) {
+    throw new Error(`Storage configuration must include all of: ${storageKeys.join(', ')}`);
+  }
+
   const validated = plainToInstance(EnvironmentVariables, config, {
     enableImplicitConversion: true,
   });
