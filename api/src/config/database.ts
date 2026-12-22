@@ -9,7 +9,7 @@ export function buildDatabaseOptions(url: string, ssl: boolean): PostgresOptions
     type: 'postgres',
     url,
     // true = encrypted connection with certificate checking. Neon requires it.
-    ssl,
+    ssl,  
     entities,
     // Use Postgres's built-in gen_random_uuid() for generated ids (available since Postgres 13,
     // and on Neon). Without this, TypeORM would want the uuid-ossp extension, and it would keep

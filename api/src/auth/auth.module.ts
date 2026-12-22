@@ -6,10 +6,13 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Teacher } from '../entities/teacher.entity.js';
 import { ConfigService } from '@nestjs/config';
 import { AuthGuard } from './auth.guard.js';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { loginThrottlers } from './login-throttlers.js';
 
 @Module({
   imports:[
     TypeOrmModule.forFeature([Teacher]),
+    ThrottlerModule.forRoot(loginThrottlers),
     JwtModule.registerAsync({
         inject:[ConfigService],
         useFactory:(config:ConfigService)=>({
@@ -23,7 +26,7 @@ import { AuthGuard } from './auth.guard.js';
     })
   ],
   controllers: [AuthController],
-  providers: [AuthService,AuthGuard],
+  providers: [AuthService, AuthGuard, ThrottlerGuard],
   exports:[AuthGuard, JwtModule]
 })
 export class AuthModule {}

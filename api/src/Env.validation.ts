@@ -1,6 +1,7 @@
 import { plainToInstance, Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsArray,
   IsEnum,
   IsInt,
   IsOptional,
@@ -112,6 +113,15 @@ class EnvironmentVariables {
   @IsString()
   @IsUrl({ require_tld: false, protocols: ['http', 'https'] })
   STORAGE_PUBLIC_BASE_URL?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value !== 'string') return value;
+    return value.split(',').map((origin) => origin.trim()).filter(Boolean);
+  })
+  @IsArray()
+  @IsUrl({ require_tld: false, protocols: ['http', 'https'] }, { each: true })
+  CORS_ORIGINS?: string[];
 }
 
 export function validate(config: Record<string, unknown>) {
@@ -140,5 +150,17 @@ export function validate(config: Record<string, unknown>) {
       .join('\n');
     throw new Error(`Invalid environment variables:\n${messages}`);
   }
+
+  const invalidCorsOrigin = (validated.CORS_ORIGINS ?? []).some((origin) => {
+    try {
+      return new URL(origin).origin !== origin;
+    } catch {
+      return true;
+    }
+  });
+  if (invalidCorsOrigin) {
+    throw new Error('CORS_ORIGINS must contain origins without paths, queries, or fragments');
+  }
+
   return validated;
 }

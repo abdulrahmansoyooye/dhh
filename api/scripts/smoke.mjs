@@ -32,16 +32,21 @@ function check(name, ok, detail = '') {
   }
 }
 
-async function call(method, path, token, body) {
+async function call(method, path, token, body, extraHeaders = {}) {
   const response = await fetch(BASE + path, {
     method,
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...extraHeaders,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await response.text();
+  if (containsStackTrace(text)) {
+    failed++;
+    console.log('FAIL API response included a stack trace');
+  }
   let json = null;
   try {
     json = text ? JSON.parse(text) : null;
@@ -49,6 +54,10 @@ async function call(method, path, token, body) {
     json = text;
   }
   return { status: response.status, text, body: json, headers: response.headers };
+}
+
+function containsStackTrace(text) {
+  return /"(?:stack|stackTrace)"\s*:|\n\s+at\s+[\w./\\-]+:\d+:\d+/i.test(text);
 }
 
 function status(name, result, expected) {
@@ -76,6 +85,17 @@ const cleanup = [];
 
 try {
   status('GET /health/live -> 200', await call('GET', '/health/live'), 200);
+  const disallowedOrigin = await call(
+    'GET',
+    '/health/live',
+    null,
+    undefined,
+    { Origin: 'https://not-allowed.example' },
+  );
+  check(
+    'disallowed browser origin receives no CORS response headers',
+    !Array.from(disallowedOrigin.headers.keys()).some((name) => name.startsWith('access-control-')),
+  );
 
   const login = await call('POST', '/auth/login', null, { email: EMAIL, password: PASSWORD });
   status('login -> 200', login, 200);
@@ -240,6 +260,29 @@ try {
     check('empty public section branches are pruned',
       prunedSections.status === 200 && !prunedSections.body?.some?.((node) => node.id === root.body.id));
   }
+
+  // The successful smoke login has already used one IP slot; random emails avoid touching its email bucket.
+  const wrongLogins = [];
+  for (let attempt = 0; attempt < 11; attempt++) {
+    wrongLogins.push(await call('POST', '/auth/login', null, {
+      email: `smoke-${randomUUID()}@example.com`,
+      password: 'intentionally-wrong',
+    }));
+  }
+  check(
+    'first nine quick wrong logins are rejected normally',
+    wrongLogins.slice(0, 9).every((result) => result.status === 401),
+    wrongLogins.map((result) => result.status).join(','),
+  );
+  check(
+    '10th and 11th quick wrong logins are rate limited',
+    wrongLogins.slice(9).every((result) => result.status === 429),
+    wrongLogins.map((result) => result.status).join(','),
+  );
+  check(
+    'login errors contain no stack trace',
+    wrongLogins.every((result) => !containsStackTrace(result.text)),
+  );
 } catch (error) {
   failed++;
   console.log('FAIL unexpected error:', error instanceof Error ? error.message : error);
