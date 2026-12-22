@@ -117,11 +117,12 @@ Up to 50 parts per lecture.
 
 ## Uploads (Planned)
 
-Audio goes straight from the phone to storage (an S3-compatible bucket, Cloudflare R2) using a short-lived signed URL.
+Audio goes straight from the phone to storage (any S3-compatible bucket, for example Backblaze B2 or Cloudflare R2) using a short-lived signed URL.
+Uploads use HTTP PUT with a presigned URL (not presigned POST, which not every provider supports).
 The app never has storage credentials.
 
 **Environment variables** (all optional as a group: if none are set the upload routes answer 503 and everything else works;
-if some are set but not all, the app refuses to start): `S3_ENDPOINT`, `S3_REGION` (default `auto`), `S3_BUCKET`,
+if some are set but not all, the app refuses to start): `S3_ENDPOINT`, `S3_REGION` (`auto` for Cloudflare R2; for Backblaze B2 the region inside the endpoint, for example `us-west-004`), `S3_BUCKET`,
 `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE` (default false).
 Also `UPLOAD_URL_EXPIRES_SECONDS` (default 10800, i.e. 3 hours), `DOWNLOAD_URL_EXPIRES_SECONDS` (default 21600),
 and optional `STORAGE_PUBLIC_BASE_URL` (if set, public audio links are `{base}/{key}` instead of signed URLs).

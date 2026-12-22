@@ -91,6 +91,8 @@ Written 12 Dec 2026. Launch target: 1 Jan 2027. You have 20 days.
 | I1 | End-to-end rehearsal on a real phone | all | 3-4 h | medium |
 | I2 | Onboard the Ustadh and fix what he hits | all | 2-3 h | medium |
 
+Note: task ids B1, B2 and B3 are *backend task numbers* (B for backend). They have nothing to do with the storage service called Backblaze B2.
+
 \* Includes your testing and review time. Realistic if the instructions file and contract are in place. Not included: A8 (list, edit,
 unpublish inside the app) and A9 (automatic call muting). Those come after launch unless you finish early.
 
@@ -110,9 +112,14 @@ Replace anything in `<angle brackets>`.
 
 ### B1. Storage and signed uploads (api)
 
-*Before you start:* create a **private** Cloudflare R2 bucket (check R2's current free limits and signup requirements yourself) and
-an access key limited to that bucket. Put the values in `.env`: `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`.
-Never paste them into a chat, a file in git, or a screenshot. Worth bringing the plan to me before Copilot codes it.
+*Before you start:* create a **private** bucket on an S3-compatible storage service. Any such service works, because the code uses the
+standard S3 protocol. **Recommended if you cannot pay by card: Backblaze B2.** Its sign-up says no card is required and it includes 10 GB free
+(about 340 hours of our audio). Only *public* buckets need a card or payment history, and we use a private one.
+Create the bucket, then an application key limited to that bucket (read and write). Put the values in `.env`:
+`S3_ENDPOINT` (for example `https://s3.us-west-004.backblazeb2.com`, copy yours from the bucket page), `S3_REGION` (the region in that
+endpoint, for example `us-west-004`), `S3_BUCKET`, `S3_ACCESS_KEY_ID` (the key id), `S3_SECRET_ACCESS_KEY` (the application key).
+Never paste them into a chat, a file in git, or a screenshot. Check the provider's current free limits, and set a download cap in its
+dashboard so nothing surprises you. Worth bringing the plan to me before Copilot codes it.
 
 ```
 Read .github/copilot-instructions.md and docs/API-CONTRACT.md first.
@@ -121,8 +128,10 @@ TASK: Implement the "Uploads (Planned)" section of the contract.
 
 BUILD
 1. A storage module using @aws-sdk/client-s3 and @aws-sdk/s3-request-presigner (check the docs for the installed versions;
-   tell me the exact versions before installing). It must work with Cloudflare R2 (region "auto", custom endpoint) and with a
-   local S3-compatible server (S3_FORCE_PATH_STYLE). Methods: presigned PUT bound to the content type (also bind the
+   tell me the exact versions before installing). It must work with any S3-compatible service: Backblaze B2 (region and endpoint from .env),
+   Cloudflare R2 (region "auto"), and a local S3-compatible server (S3_FORCE_PATH_STYLE). Newer AWS SDK versions add checksum
+   headers by default that some S3-compatible services reject, so check the installed version's docs for the client options that
+   turn this off (for example requestChecksumCalculation set to "WHEN_REQUIRED") and make signed uploads work without them. Methods: presigned PUT bound to the content type (also bind the
    content length to the registered sizeBytes if the SDK can sign it; if not, tell me), HEAD an object, delete one or many objects
    (best effort, log failures without URLs), presigned GET (the public API will use it).
 2. The routes upload-url, complete and fail, with the exact status codes and messages in the contract.
@@ -345,7 +354,7 @@ audio file with an HTTP PUT to a signed URL, as a stream with progress.
    if I switch airplane mode on mid-upload; does it keep going if I lock the screen or switch apps; which headers it really sends
    (Content-Type, Content-Length), because they must match what was signed.
 
-ACCEPTANCE: I can upload to my R2 bucket with a signed URL from the API, and you have told me honestly what works and what does not.
+ACCEPTANCE: I can upload to my storage bucket with a signed URL from the API, and you have told me honestly what works and what does not.
 
 PROCESS: Reply with a plan only and wait for my approval.
 ```
@@ -462,8 +471,8 @@ Ask me and I will write it in simple English (or help with Arabic wording) when 
 
 | Date | Plan |
 |---|---|
-| Sat 12 Dec | Setup (section 1). Start B1: create the R2 bucket and bring me the B1 plan |
-| Sun 13 | B1 finished, with a real upload to R2 |
+| Sat 12 Dec | Setup (section 1). Start B1: create the storage bucket and bring me the B1 plan |
+| Sun 13 | B1 finished, with a real upload to the bucket |
 | Mon 14 | B2. Choose the API host |
 | Tue 15 | B3 part 1 (code), start deployment |
 | Wed 16 | B3 deployed and smoke-tested live. A1: install packages and **start the EAS development build** |

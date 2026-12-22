@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import {
   Lecture,
+  LectureAudioPart,
   LectureStatus,
   Section,
   Teacher,
@@ -25,6 +26,17 @@ export type PublicSectionNode = {
   lectureCount: number;
   totalLectureCount: number;
   children: PublicSectionNode[];
+};
+
+type PublicBreadcrumbItem = {
+  id: string;
+  title: string;
+};
+
+type PublicAudioPartView = {
+  partNumber: number;
+  durationMs: number;
+  audioUrl: string;
 };
 
 export type PublicLectureView = {
@@ -50,12 +62,12 @@ export type PublicLectureDetail = {
   title: string;
   teacher: { name: string; slug: string };
   section: { id: string; title: string };
-  breadcrumb: { id: string; title: string }[];
+  breadcrumb: PublicBreadcrumbItem[];
   lessonNumber: number | null;
   recordedOn: string;
   durationMs: number;
   publishedAt: string | null;
-  parts: { partNumber: number; durationMs: number; audioUrl: string }[];
+  parts: PublicAudioPartView[];
 };
 
 @Injectable()
@@ -90,6 +102,24 @@ export class PublicService {
       slug: teacher.slug,
       lectureCount,
       totalDurationMs,
+    };
+  }
+
+  private toSectionNode(
+    section: Section,
+    lectureCount: number,
+    children: PublicSectionNode[],
+  ): PublicSectionNode {
+    const totalLectureCount = lectureCount + children.reduce(
+      (total, child) => total + child.totalLectureCount,
+      0,
+    );
+    return {
+      id: section.id,
+      title: section.title,
+      lectureCount,
+      totalLectureCount,
+      children,
     };
   }
 
@@ -133,18 +163,8 @@ export class PublicService {
         .map((child) => buildNode(child.id))
         .filter((child): child is PublicSectionNode => child !== null);
       const lectureCount = ownCount.get(sectionId) ?? 0;
-      const totalLectureCount = lectureCount + children.reduce(
-        (total, child) => total + child.totalLectureCount,
-        0,
-      );
-      if (totalLectureCount === 0) return null;
-      return {
-        id: section.id,
-        title: section.title,
-        lectureCount,
-        totalLectureCount,
-        children,
-      };
+      const node = this.toSectionNode(section, lectureCount, children);
+      return node.totalLectureCount === 0 ? null : node;
     };
 
     return sortSections(index.childrenOf.get(null) ?? [])
@@ -162,6 +182,20 @@ export class PublicService {
       recordedOn: lecture.recordedOn,
       durationMs: lecture.durationMs,
       publishedAt: lecture.publishedAt?.toISOString() ?? null,
+    };
+  }
+
+  private toLecturePage(
+    items: PublicLectureView[],
+    total: number,
+    limit: number,
+    offset: number,
+  ): PublicLecturePage {
+    return {
+      items,
+      total,
+      limit,
+      offset,
     };
   }
 
@@ -193,15 +227,15 @@ export class PublicService {
       skip: query.offset,
     });
 
-    return {
-      items: rows.map((lecture) => this.toLectureView(lecture)),
+    return this.toLecturePage(
+      rows.map((lecture) => this.toLectureView(lecture)),
       total,
-      limit: query.limit,
-      offset: query.offset,
-    };
+      query.limit,
+      query.offset,
+    );
   }
 
-  private toBreadcrumb(sectionId: string, sections: Section[]): { id: string; title: string }[] {
+  private toBreadcrumb(sectionId: string, sections: Section[]): PublicBreadcrumbItem[] {
     const index = indexSections(sections);
     const path: Section[] = [];
     let current = index.byId.get(sectionId);
@@ -209,33 +243,34 @@ export class PublicService {
       path.push(current);
       current = current.parentId ? index.byId.get(current.parentId) : undefined;
     }
-    return path.reverse().map((section) => ({ id: section.id, title: section.title }));
+    return path.reverse().map((section) => this.toBreadcrumbItem(section));
   }
 
-  async lecture(id: string): Promise<PublicLectureDetail> {
-    const lecture = await this.lectures.findOne({
-      where: { id, status: LectureStatus.Published },
-      relations: { teacher: true, section: true, audioParts: true },
-      order: { audioParts: { partNumber: 'ASC' } },
-    });
-    if (!lecture) throw this.notFound();
+  private toBreadcrumbItem(section: Section): PublicBreadcrumbItem {
+    return {
+      id: section.id,
+      title: section.title,
+    };
+  }
 
-    const [sections, audioParts] = await Promise.all([
-      this.sections.find({ where: { teacherId: lecture.teacherId } }),
-      Promise.all(
-        (lecture.audioParts ?? [])
-          .filter((part) => part.uploadStatus === UploadStatus.Uploaded && part.storageKey)
-          .sort((left, right) => left.partNumber - right.partNumber)
-          .map(async (part) => ({
-            partNumber: part.partNumber,
-            durationMs: part.durationMs,
-            audioUrl: this.storage.publicBaseUrl
-              ? this.storage.publicUrl(part.storageKey as string)
-              : await this.storage.createDownloadUrl(part.storageKey as string),
-          })),
-      ),
-    ]);
+  private async toAudioPartView(
+    part: LectureAudioPart & { storageKey: string },
+  ): Promise<PublicAudioPartView> {
+    const audioUrl = this.storage.publicBaseUrl
+      ? this.storage.publicUrl(part.storageKey)
+      : await this.storage.createDownloadUrl(part.storageKey);
+    return {
+      partNumber: part.partNumber,
+      durationMs: part.durationMs,
+      audioUrl,
+    };
+  }
 
+  private toLectureDetail(
+    lecture: Lecture,
+    breadcrumb: PublicBreadcrumbItem[],
+    parts: PublicAudioPartView[],
+  ): PublicLectureDetail {
     return {
       id: lecture.id,
       title: lecture.title,
@@ -247,12 +282,38 @@ export class PublicService {
         id: lecture.section.id,
         title: lecture.section.title,
       },
-      breadcrumb: this.toBreadcrumb(lecture.sectionId, sections),
+      breadcrumb,
       lessonNumber: lecture.lessonNumber,
       recordedOn: lecture.recordedOn,
       durationMs: lecture.durationMs,
       publishedAt: lecture.publishedAt?.toISOString() ?? null,
-      parts: audioParts,
+      parts,
     };
+  }
+
+  async lecture(id: string): Promise<PublicLectureDetail> {
+    const lecture = await this.lectures.findOne({
+      where: { id, status: LectureStatus.Published },
+      relations: { teacher: true, section: true, audioParts: true },
+      order: { audioParts: { partNumber: 'ASC' } },
+    });
+    if (!lecture) throw this.notFound();
+
+    const uploadedParts = (lecture.audioParts ?? [])
+      .filter(
+        (part): part is LectureAudioPart & { storageKey: string } =>
+          part.uploadStatus === UploadStatus.Uploaded && part.storageKey !== null,
+      )
+      .sort((left, right) => left.partNumber - right.partNumber);
+    const [sections, audioParts] = await Promise.all([
+      this.sections.find({ where: { teacherId: lecture.teacherId } }),
+      Promise.all(uploadedParts.map((part) => this.toAudioPartView(part))),
+    ]);
+
+    return this.toLectureDetail(
+      lecture,
+      this.toBreadcrumb(lecture.sectionId, sections),
+      audioParts,
+    );
   }
 }
